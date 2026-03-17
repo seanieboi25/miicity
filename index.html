@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mii City | The Master Registry</title>
+    <style>
+        :root { 
+            --wii-blue: #00acee; --wiiu-blue: #009ce0; --bg: #eef3f7; 
+            --master: #2f3640; --expert: #9c88ff; --advanced: #f38181; --standard: #fce38a; --beginner: #95e1d3;
+        }
+        body, html { margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); overflow-x: hidden; }
+
+        /* Navigation Views */
+        .view { display: none; width: 100vw; min-height: 100vh; flex-direction: column; align-items: center; }
+        .active-view { display: flex; }
+
+        /* HOME HUB */
+        #hub-view { justify-content: center; background: radial-gradient(circle, #fff 0%, #eef3f7 100%); }
+        .logo { font-size: 4rem; font-weight: 900; color: var(--wii-blue); margin-bottom: 40px; letter-spacing: -2px; }
+        .console-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+        .btn { width: 220px; height: 130px; border-radius: 25px; border: 5px solid white; cursor: pointer; font-size: 1.6rem; font-weight: 900; color: white; transition: 0.3s; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+        .btn:hover { transform: scale(1.05); }
+        .wii-btn { background: var(--wii-blue); }
+        .wiiu-btn { background: var(--wiiu-blue); position: relative; overflow: hidden; }
+        .wiiu-btn::after { content: ""; position: absolute; top: -10%; left: -10%; width: 120%; height: 40%; background: rgba(255,255,255,0.2); border-radius: 50%; }
+
+        /* REGISTRY GRID */
+        .registry-container { width: 90%; max-width: 1200px; text-align: center; padding: 40px 0; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; margin-top: 30px; }
+        .mii-card { background: white; border-radius: 15px; padding: 15px; cursor: pointer; border-bottom: 4px solid #ddd; transition: 0.2s; }
+        .mii-card:hover { border-color: var(--wii-blue); transform: translateY(-5px); }
+        .search-bar { width: 100%; max-width: 400px; padding: 12px 25px; border-radius: 30px; border: 2px solid #ccc; font-size: 1rem; outline: none; }
+
+        /* PROFILE SUB-PAGE */
+        #profile-view { background: white; padding: 60px 20px; text-align: center; }
+        .profile-pic { width: 150px; height: 150px; border-radius: 50%; border: 6px solid #333; margin: 0 auto 20px; }
+        .info-card { max-width: 600px; margin: 30px auto; background: #f9f9f9; padding: 30px; border-radius: 25px; line-height: 1.6; text-align: left; border: 1px solid #eee; }
+        .stat-tag { display: inline-block; padding: 6px 15px; border-radius: 15px; font-weight: bold; color: white; margin: 5px; text-transform: uppercase; font-size: 0.8rem; }
+        .nav-back { position: fixed; top: 20px; left: 20px; cursor: pointer; background: #333; color: white; padding: 8px 20px; border-radius: 20px; font-weight: bold; z-index: 100; }
+    </style>
+</head>
+<body>
+
+    <div id="hub-view" class="view active-view">
+        <div class="logo">Mii City</div>
+        <div class="console-grid">
+            <div class="btn wii-btn" onclick="showRegistry('wii')">Wii</div>
+            <div class="btn wiiu-btn" onclick="showRegistry('wiiu')">Wii U</div>
+            <div class="btn" style="background:#ce181e" onclick="showRegistry('n3ds')">3DS</div>
+            <div class="btn" style="background:#e60012" onclick="showRegistry('switch')">Switch</div>
+        </div>
+    </div>
+
+    <div id="registry-view" class="view">
+        <div class="nav-back" onclick="navigate('hub-view')">← HUB</div>
+        <div class="registry-container">
+            <h1 id="registry-title" style="margin-top:40px;">REGISTRY</h1>
+            <input type="text" id="search-input" class="search-bar" placeholder="Search by name..." onkeyup="filterRegistry()">
+            <div id="mii-grid" class="grid"></div>
+        </div>
+    </div>
+
+    <div id="profile-view" class="view">
+        <div class="nav-back" id="profile-back-btn" onclick="navigate('registry-view')">← BACK</div>
+        <div id="profile-content"></div>
+    </div>
+
+<script>
+    const wiiNames = ["Saburo", "Hiroshi", "Daisuke", "Shinnosuke", "Akira", "Tatsuaki", "Shouta", "Ren", "Kentaro", "Takumi", "Haru", "Yoshi", "Fumiko", "Keiko", "Yoko", "Miyu", "Ai", "Misaki", "Rin", "Sakura", "Andy", "Chris", "Ryan", "Jake", "Matt", "Mike", "Nick", "Oscar", "Theo", "Tyrone", "Abby", "Ashley", "Emily", "Hayley", "Jackie", "Jessie", "Maria", "Naomi", "Rachel", "Steph", "James", "Steve", "Michael", "Martin", "Pierre", "Alex", "Luca", "Marco", "David", "Víctor", "Sarah", "Helen", "Kathrin", "Silke", "Emma", "Julie", "Anna", "Elisa", "Eva", "Lucía", "Abe", "Alisha", "Asami", "Barbara", "Chika", "Cole", "Eddy", "Eduardo", "Fritz", "Gabi", "Gabriele", "George", "Giovanna", "Greg", "Gwen", "Hiromasa", "Hiromi", "Holly", "Ian", "Marisa", "Megan", "Mia", "Midori", "Miguel", "Nelly", "Pablo", "Patrick", "Rainer", "Sandra", "Shinta", "Shohei", "Siobhán", "Sota", "Stéphanie", "Susana", "Takashi", "Tommy", "Tomoko", "Ursula", "Vincenzo", "Sean"];
+    const wiiuNames = ["Ji-hoon", "Hyun-woo", "Na-rae", "Jin-ah", "Rui-Lin", "Zi-Kai", "Xue-Ren", "Xiaojian", "Bowen", "Xixi", "Xiuping", "Haixiang", "Kentaro", "Masako", "Mitsu", "Hiromi", "Rie", "Haruka", "Kaori", "Alice", "Barry", "Bruce", "Ricardo", "Marie", "Delilah", "Matt", "Clara", "Gerald", "Patricia", "Millie", "Dunbar", "Susie", "Skip", "Laura", "Jeff", "Chris", "Dylan", "Polly", "Anna", "Giulia", "Ivo", "Anne", "Joost", "Enrique", "Jesús", "Pit", "Bernd", "Sophia", "Adrien", "Léonie", "Bernardo", "João", "Joana", "Elena", "Irina", "Kazuhiko", "Se-young", "Sho", "Shu-Hui", "Xiao-Tong", "Yuehua", "Yunyun", "Yuriko", "Yuya", "Mizuho", "Mónica", "Paula", "Pavel", "Pedro", "Pian-Pian", "William", "Alphonse", "André", "Araceli", "Bo-Jia", "Carlo", "Cheng-Han", "Claudia", "Cristina", "Faustine", "Frank", "Guillermo", "Hee-joon", "Ilka", "Jialan", "Jianjun", "José", "Joseph", "Juliette", "Leonel", "Marit", "Marius", "Mark", "Massimo", "Maximilian", "Merrick", "Mi-Sun", "Sara", "Steven", "Victor", "Olga", "Erick"];
+    const n3dsNames = ["Office Lady"];
+    const switchNames = ["Dudley", "Rascal", "Abigail", "Bernie", "Cary", "Clara", "Cyn", "Dylan", "Ernie", "Flavio", "Freddie", "Gene", "Helen", "Honey", "Juan", "Jace", "Lacy", "Largo", "Lorne", "Louie", "Maria", "Marianne", "Meriwether", "Pookie", "Ralph", "Reese", "Reggie", "Rina", "Rudy", "Sandy", "Sanford", "Schmoopy", "Snaps", "Sonny", "Sophie", "Stan", "Stanley", "Suss", "Toby", "Tressa", "Trixie", "Tula", "Vinnie", "Wanda"];
+
+    const db = { wii: [], wiiu: [], n3ds: [], switch: [] };
+    let activeConsole = 'wii';
+
+    // POPULATE WII
+    wiiNames.forEach((n, i) => {
+        let skill = i < 20 ? "Beginner" : i < 40 ? "Standard" : i < 60 ? "Advanced" : i < 80 ? "Expert" : "Master";
+        let look = "Classic Wii Design.";
+        let color = "#ccc";
+        if(n === "Matt") { skill = "Master"; color = "#ff9d00"; look = "Bald, goatee, dark skin. Double Champion."; }
+        if(n === "Mike") { skill = "Beginner"; color = "#ffcc00"; look = "Brown fade haircut, tan skin, yellow shirt."; }
+        if(n === "Tatsuaki") { skill = "Beginner"; color = "#333"; look = "Short black hair, black eyes, NO glasses."; }
+        if(n === "Saburo") { skill = "Beginner"; color = "#457b9d"; look = "Internal #000. Pictured on box art."; }
+        if(n === "Elisa") { skill = "Master"; color = "#800080"; look = "The purple-shirted Tennis champion."; }
+        if (n === "Sean") { skill = "Master"; color = "#ff0000"; look = "The ginger in the red hat. Exceptional at bowling."; }
+        db.wii.push({ id: `W${i}`, name: n, skill, look, color });
+    });
+    
+    // POPULATE WII U
+    wiiuNames.forEach((n, i) => {
+        let color = "#009ce0";
+        let skill = "Staffer";
+        if(n === "Pit") { skill = "Boxing Champ"; color = "#e74c3c";}
+        if(n === "Alice" || n === "Barbara") { skill = "Tennis Champ"; color = "#f1c40f"; }
+        if(n === "Enrique") { skill = "Baseball Champ"; color = "#2ecc71"; }
+        if(n === "Xiaojian") { skill = "KING"; color = "#2ecc71"; }
+        db.wiiu.push({ id: `U${i}`, name: n, skill, look: "WaraWara Plaza Mii", color });
+    });
+
+       // POPULATE 3DS
+    n3dsNames.forEach((n, i) => {
+        let skill = "StreetPass";
+        let look = "3DS Era Character.";
+        let color = "#ce181e";
+
+        if (n === "Office Lady") {
+            skill = "Pilotwings";
+            color = "#555555";
+            look = "The instructor in Pilotwings Resort. She guides you through the intro to the game upon starting a new save.";
+        }
+
+        db.n3ds.push({ id: `3D${i}`, name: n, skill, look, color });
+    });
+
+    // POPULATE SWITCH
+    switchNames.forEach((n, i) => {
+        let skill = "Modern";
+        let look = "Nintendo Switch era.";
+        let color = "#e60012";
+        if (n === "Dudley") {
+        	skill = "Miitopia";
+            color = "#FF0000";
+            look = "Dudley is the Dubious Mayor of Miitopia. Despite his flaws, he is the most levelheaded character in town.";
+		}
+        if (n === "Rascal") {
+            skill = "Miitopia";
+            color = "#2ecc71";
+            look = "The default Mii for the 'Sassy Child' role in Miitopia for the Switch. Upon creating a new save, Rascal can be found in the menus if you do not change the Mii for the 'Sassy Child' role. He can be found in the game pretending to be a dragon and scaring his mother. Rascal only appears in Miitopia for the Switch.";
+        }
+
+        db.switch.push({ id: `SW${i}`, name: n, skill, look, color });
+    });
+
+
+    function navigate(viewId) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active-view'));
+        document.getElementById(viewId).classList.add('active-view');
+    }
+
+    function showRegistry(consoleKey) {
+        activeConsole = consoleKey;
+        const grid = document.getElementById('mii-grid');
+        const title = document.getElementById('registry-title');
+        grid.innerHTML = '';
+        title.innerText = consoleKey.toUpperCase() + " REGISTRY";
+
+        db[consoleKey].forEach(mii => {
+            const card = document.createElement('div');
+            card.className = 'mii-card';
+            card.innerHTML = `<strong>${mii.name}</strong><br><small>${mii.skill}</small>`;
+            card.onclick = () => showProfile(mii);
+            grid.appendChild(card);
+        });
+        navigate('registry-view');
+    }
+
+    function showProfile(mii) {
+        const content = document.getElementById('profile-content');
+        content.innerHTML = `
+            <div class="profile-pic" style="background:${mii.color}"></div>
+            <h1>${mii.name}</h1>
+            <div class="info-card">
+                <span class="stat-tag" style="background:#333">${mii.skill}</span>
+                <p><strong>Description:</strong> ${mii.look}</p>
+                <p><strong>Registry ID:</strong> ${mii.id}</p>
+            </div>
+        `;
+        navigate('profile-view');
+    }
+
+    function filterRegistry() {
+        const input = document.getElementById('search-input').value.toLowerCase();
+        const cards = document.querySelectorAll('.mii-card');
+        cards.forEach(card => {
+            card.style.display = card.innerText.toLowerCase().includes(input) ? "block" : "none";
+        });
+    }
+</script>
+</body>
+</html>
+
+
+
